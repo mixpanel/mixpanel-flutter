@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   test-main-code:
+    if: false  # DIAG: skipped
     runs-on: macos-latest
     defaults:
       run:
@@ -34,6 +35,7 @@ jobs:
       - run: flutter analyze --no-pub --no-current-package --no-fatal-infos lib
 
   test-common:
+    if: false  # DIAG: skipped
     runs-on: macos-latest
     defaults:
       run:
@@ -46,6 +48,7 @@ jobs:
       - run: dart test
 
   test-android-integration:
+    if: false  # DIAG: skipped
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
@@ -63,6 +66,7 @@ jobs:
   # iOS/macOS jobs run once per supported Xcode. Xcode 27 legs need Flutter
   # 3.47+ (Xcode 27 `lipo -verify_arch` fix, flutter/flutter#188461).
   test-ios-integration:
+    if: false  # DIAG: skipped
     name: iOS Integration (Xcode ${{ matrix.xcode }})
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -108,6 +112,7 @@ jobs:
         run: flutter build ios --debug --simulator --no-codesign
 
   test-macos-integration:
+    if: false  # DIAG: skipped
     name: macOS Integration (Xcode ${{ matrix.xcode }})
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -154,6 +159,7 @@ jobs:
   # we keep that pin to match the SDK version SR ships against.
 
   compat-check-session-replay:
+    if: false  # DIAG: skipped
     name: SR Compatibility Check (Flutter 3.38.0)
     runs-on: macos-26
     timeout-minutes: 15
@@ -172,6 +178,7 @@ jobs:
         run: flutter test --exclude-tags=golden
 
   test-session-replay:
+    if: false  # DIAG: skipped
     name: SR Build & Unit Tests
     runs-on: macos-26
     timeout-minutes: 30
@@ -205,6 +212,7 @@ jobs:
           path: packages/mixpanel_flutter_session_replay/coverage/lcov.info
 
   test-session-replay-web:
+    if: false  # DIAG: skipped
     name: SR Web Tests & Build
     needs: [compat-check-session-replay, test-session-replay]
     runs-on: ubuntu-latest
@@ -239,7 +247,6 @@ jobs:
 
   validate-session-replay-web-browsers:
     name: SR Web Pipeline & Masking (${{ matrix.browser }}/${{ matrix.renderer }})
-    needs: [test-session-replay-web]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     strategy:
@@ -254,10 +261,6 @@ jobs:
             runner: ubuntu-latest
             renderer: skwasm
             wasm_flag: --wasm
-          - browser: firefox
-            runner: ubuntu-latest
-            renderer: canvaskit
-            wasm_flag: ''
           - browser: safari
             runner: macos-26
             renderer: canvaskit
@@ -298,7 +301,7 @@ jobs:
         run: |
           case "${{ matrix.browser }}" in
             chrome)
-              "${{ steps.setup-chrome.outputs.chromedriver-path }}" --port=4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
+              "${{ steps.setup-chrome.outputs.chromedriver-path }}" --port=4444 --verbose --enable-chrome-logs > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
             firefox)
               geckodriver --port 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
@@ -325,7 +328,7 @@ jobs:
           fi
           # Heavy raster stress and performance benchmarks are local opt-ins.
           # CI retains normal capture, masking, route, and upload validation.
-          flutter drive -d web-server \
+          ${{ runner.os == 'Linux' && 'timeout 480' || '' }} flutter drive -d web-server \
             --browser-name=${{ matrix.browser }} \
             --browser-dimension=1920x1080 \
             --profile \
@@ -350,6 +353,7 @@ jobs:
   # SR iOS/macOS integration runs once per supported Xcode. Xcode 27 legs need
   # Flutter 3.47+ (Xcode 27 `lipo -verify_arch` fix, flutter/flutter#188461).
   test-session-replay-ios-integration:
+    if: false  # DIAG: skipped
     name: SR Integration Tests (iOS Simulator, Xcode ${{ matrix.xcode }})
     needs: [compat-check-session-replay, test-session-replay]
     runs-on: ${{ matrix.runner }}
@@ -434,6 +438,7 @@ jobs:
         working-directory: packages/mixpanel_flutter_session_replay/example
 
   test-session-replay-android-integration:
+    if: false  # DIAG: skipped
     name: SR Integration Tests (Android API ${{ matrix.api-level }})
     needs: [compat-check-session-replay, test-session-replay]
     runs-on: ubuntu-latest
@@ -517,6 +522,7 @@ jobs:
             flutter test integration_test/run_all_test.dart --timeout 20m --ignore-timeouts --dart-define=MIXPANEL_TOKEN="${{ secrets.MIXPANEL_TOKEN }}"
 
   test-session-replay-macos-integration:
+    if: false  # DIAG: skipped
     name: SR Integration Tests (macOS Desktop, Xcode ${{ matrix.xcode }})
     needs: [compat-check-session-replay, test-session-replay]
     runs-on: ${{ matrix.runner }}

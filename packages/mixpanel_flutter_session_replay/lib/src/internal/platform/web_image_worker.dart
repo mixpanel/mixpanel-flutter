@@ -12,12 +12,25 @@ import 'package:web/web.dart' as web;
 /// and transfers the result back as an ArrayBuffer (zero-copy).
 const String _workerScript = '''
 self.onmessage = async function(e) {
+  // DIAG: track which step throws so CI logs show more than "Type error".
+  let step = 'destructure';
+  let info = '';
   try {
     const { imageBitmap, width, height, jpegQuality, maskRects } = e.data;
+    info = 'bitmap=' + Object.prototype.toString.call(imageBitmap) +
+      ' ' + (imageBitmap && imageBitmap.width) + 'x' + (imageBitmap && imageBitmap.height) +
+      ' size=' + width + 'x' + height + ' q=' + jpegQuality +
+      ' maskRects=' + Object.prototype.toString.call(maskRects);
+    step = 'new OffscreenCanvas';
     const canvas = new OffscreenCanvas(width, height);
+    step = 'getContext';
     const ctx = canvas.getContext('2d');
+    info += ' ctx=' + Object.prototype.toString.call(ctx);
+    step = 'drawImage';
     ctx.drawImage(imageBitmap, 0, 0, width, height);
+    step = 'close';
     imageBitmap.close();
+    step = 'fillRect';
 
     ctx.fillStyle = '#cccccc';
     for (let i = 0; i < maskRects.length; i += 4) {
@@ -30,14 +43,20 @@ self.onmessage = async function(e) {
       ctx.fillRect(left, top, right - left, bottom - top);
     }
 
+    step = 'convertToBlob';
     const blob = await canvas.convertToBlob({
       type: 'image/jpeg',
       quality: jpegQuality
     });
+    info += ' blob=' + blob.type + '/' + blob.size;
+    step = 'arrayBuffer';
     const jpegBuffer = await blob.arrayBuffer();
+    step = 'postMessage';
     self.postMessage({ jpegBuffer: jpegBuffer }, [jpegBuffer]);
   } catch (err) {
-    self.postMessage({ error: err.message || String(err) });
+    self.postMessage({ error: (err && err.name) + ' at step "' + step + '": ' +
+      ((err && err.message) || String(err)) + ' [' + info + '] stack: ' +
+      (err && err.stack) });
   }
 };
 ''';
