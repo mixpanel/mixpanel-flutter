@@ -71,7 +71,10 @@
         await probe('blank canvas transfer', function () { var c = document.createElement('canvas'); c.width = 4; c.height = 4; return createImageBitmap(c); }, true);
         out.push('ua=' + navigator.userAgent);
         console.log('DIAG_PROBE ' + JSON.stringify(out));
-        try { await fetch('http://localhost:8765/artifact/diag_bitmap_probe.txt', {method: 'POST', body: out.join('\n')}); } catch (e) {}
+        for (var i = 0; i < 30; i++) {
+          try { var r = await fetch('http://localhost:8765/artifact/diag_bitmap_probe.txt', {method: 'POST', body: out.join('\n')}); if (r.ok) break; } catch (e) {}
+          await new Promise(function (res) { setTimeout(res, 1000); });
+        }
       })();
       setTimeout(function () {
         try { console.log('DIAG_BUILDS ' + JSON.stringify(window._flutter && _flutter.buildConfig)); } catch (e) {}
