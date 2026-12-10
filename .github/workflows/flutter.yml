@@ -259,7 +259,11 @@ jobs:
             renderer: canvaskit
             wasm_flag: ''
           - browser: safari
-            runner: macos-26
+            # Pinned to the Intel image on purpose. Safari 27.2 on the Arm
+            # images can't hand an ImageBitmap to a web worker, which breaks
+            # the SR JPEG encoder. The Intel images still ship Safari 26.6.
+            # Move back to macos-26 once the Arm image has a fixed Safari.
+            runner: macos-15-intel
             renderer: canvaskit
             wasm_flag: ''
     steps:
@@ -304,6 +308,7 @@ jobs:
               geckodriver --port 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
             safari)
+              /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Safari.app/Contents/Info.plist
               sudo safaridriver --enable
               safaridriver -p 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
