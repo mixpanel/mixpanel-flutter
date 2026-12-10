@@ -259,12 +259,7 @@ jobs:
             renderer: canvaskit
             wasm_flag: ''
           - browser: safari
-            # Pinned to the Intel image on purpose. Safari 27.2 on the Arm
-            # images can't hand an ImageBitmap to a web worker, which breaks
-            # the SR JPEG encoder. macos-26-intel still ships macOS 26.6 with
-            # Safari 26.6, the closest match to the last passing Arm image
-            # (20261026.0455). Move back to macos-26 once Safari is fixed there.
-            runner: macos-26-intel
+            runner: macos-26
             renderer: canvaskit
             wasm_flag: ''
     steps:
@@ -310,6 +305,15 @@ jobs:
               ;;
             safari)
               /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Safari.app/Contents/Info.plist
+              # Safari 27.2 on the macos-26 runner can't allocate IOSurfaces
+              # from the WebContent process, so accelerated canvases and layers
+              # get no backing store (actions/runner-images#15474). Turn off
+              # accelerated drawing so WebKit falls back to memory-backed
+              # canvases.
+              for key in AcceleratedDrawingEnabled CanvasUsesAcceleratedDrawing; do
+                defaults write com.apple.Safari "WebKitDebug$key" -bool false
+                defaults write com.apple.Safari "com.apple.Safari.ContentPageGroupIdentifier.WebKit2$key" -bool false
+              done
               sudo safaridriver --enable
               safaridriver -p 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
