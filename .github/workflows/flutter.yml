@@ -304,16 +304,6 @@ jobs:
               geckodriver --port 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
             safari)
-              /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Safari.app/Contents/Info.plist
-              # Safari 27.2 on the macos-26 runner can't allocate IOSurfaces
-              # from the WebContent process, so accelerated canvases and layers
-              # get no backing store (actions/runner-images#15474). Turn off
-              # accelerated drawing so WebKit falls back to memory-backed
-              # canvases.
-              for key in AcceleratedDrawingEnabled CanvasUsesAcceleratedDrawing; do
-                defaults write com.apple.Safari "WebKitDebug$key" -bool false
-                defaults write com.apple.Safari "com.apple.Safari.ContentPageGroupIdentifier.WebKit2$key" -bool false
-              done
               sudo safaridriver --enable
               safaridriver -p 4444 > "$RUNNER_TEMP/webdriver.log" 2>&1 &
               ;;
