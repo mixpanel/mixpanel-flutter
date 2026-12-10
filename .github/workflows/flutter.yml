@@ -322,6 +322,10 @@ jobs:
           browser_args=()
           if [ "${{ matrix.browser }}" = chrome ]; then
             browser_args+=(--chrome-binary="${{ steps.setup-chrome.outputs.chrome-path }}")
+            # Headless Chrome on CI has no GPU, and since Chrome 160 it no
+            # longer falls back to SwiftShader on its own. Without WebGL the
+            # Flutter loader rejects the skwasm build and the app never starts.
+            browser_args+=(--web-browser-flag=--enable-unsafe-swiftshader)
           fi
           # Heavy raster stress and performance benchmarks are local opt-ins.
           # CI retains normal capture, masking, route, and upload validation.
