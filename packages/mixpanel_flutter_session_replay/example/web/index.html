@@ -33,6 +33,23 @@
   <link rel="manifest" href="manifest.json">
   <!-- Provides the Mixpanel JS bootstrap used by mixpanel_flutter. -->
   <script src="assets/packages/mixpanel_flutter/assets/mixpanel.js"></script>
+  <script>
+    // DIAG: log what FlutterLoader's build selection sees.
+    (function () {
+      var c = document.createElement('canvas'); c.width = 1; c.height = 1;
+      var gl = c.getContext('webgl2') ? 2 : (c.getContext('webgl') ? 1 : -1);
+      var gc = false;
+      try { gc = WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0])); } catch (e) { gc = 'threw ' + e; }
+      console.log('DIAG_ENV ' + JSON.stringify({
+        vendor: navigator.vendor, ua: navigator.userAgent, webgl: gl, wasmGC: gc,
+        crossOriginIsolated: window.crossOriginIsolated,
+        imageDecoder: typeof ImageDecoder, v8BreakIterator: typeof Intl.v8BreakIterator
+      }));
+      setTimeout(function () {
+        try { console.log('DIAG_BUILDS ' + JSON.stringify(window._flutter && _flutter.buildConfig)); } catch (e) {}
+      }, 0);
+    })();
+  </script>
 </head>
 <body>
   <!--

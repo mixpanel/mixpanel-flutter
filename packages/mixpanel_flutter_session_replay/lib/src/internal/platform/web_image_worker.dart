@@ -150,7 +150,10 @@ class WebImageWorker {
     final completer = Completer<Uint8List>();
     _pending = completer;
     try {
-      _worker.postMessage(message, [imageBitmap].toJS);
+      // DIAG: clone instead of transfer to test whether Safari 27.2 on
+      // macOS 26 drops transferred ImageBitmaps (arrives as null).
+      _worker.postMessage(message);
+      imageBitmap.close();
     } catch (error, stackTrace) {
       _pending = null;
       imageBitmap.close();
