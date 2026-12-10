@@ -45,6 +45,34 @@
         crossOriginIsolated: window.crossOriginIsolated,
         imageDecoder: typeof ImageDecoder, v8BreakIterator: typeof Intl.v8BreakIterator
       }));
+      // DIAG: plain-JS ImageBitmap -> worker probe, reported to the driver.
+      (async function () {
+        var out = [];
+        var src = "self.onmessage=function(e){var b=e.data.b;self.postMessage(Object.prototype.toString.call(b)+' '+(b&&b.width)+'x'+(b&&b.height));};";
+        async function probe(label, makeBitmap, transfer) {
+          try {
+            var w = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
+            var b = await makeBitmap();
+            var r = await new Promise(function (res) {
+              w.onmessage = function (e) { res(e.data); };
+              w.onerror = function (e) { res('onerror ' + e.message); };
+              try { transfer ? w.postMessage({b: b}, [b]) : w.postMessage({b: b}); }
+              catch (e) { res('postMessage threw ' + e.name + ': ' + e.message); }
+            });
+            w.terminate();
+            out.push(label + ' -> ' + r);
+          } catch (e) { out.push(label + ' -> threw ' + e.name + ': ' + e.message); }
+        }
+        function canvas2d() { var c = document.createElement('canvas'); c.width = 4; c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); return c; }
+        await probe('canvas2d transfer', function () { return createImageBitmap(canvas2d()); }, true);
+        await probe('canvas2d clone', function () { return createImageBitmap(canvas2d()); }, false);
+        await probe('imagedata transfer', function () { return createImageBitmap(new ImageData(4, 4)); }, true);
+        await probe('offscreen transfer', function () { var o = new OffscreenCanvas(4, 4); o.getContext('2d').fillRect(0, 0, 4, 4); return Promise.resolve(o.transferToImageBitmap()); }, true);
+        await probe('blank canvas transfer', function () { var c = document.createElement('canvas'); c.width = 4; c.height = 4; return createImageBitmap(c); }, true);
+        out.push('ua=' + navigator.userAgent);
+        console.log('DIAG_PROBE ' + JSON.stringify(out));
+        try { await fetch('http://localhost:8765/artifact/diag_bitmap_probe.txt', {method: 'POST', body: out.join('\n')}); } catch (e) {}
+      })();
       setTimeout(function () {
         try { console.log('DIAG_BUILDS ' + JSON.stringify(window._flutter && _flutter.buildConfig)); } catch (e) {}
       }, 0);

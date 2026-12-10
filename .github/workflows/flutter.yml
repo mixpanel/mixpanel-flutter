@@ -325,6 +325,8 @@ jobs:
           browser_args=()
           if [ "${{ matrix.browser }}" = chrome ]; then
             browser_args+=(--chrome-binary="${{ steps.setup-chrome.outputs.chrome-path }}")
+            # DIAG: Chrome 160 headless has no WebGL without SwiftShader.
+            browser_args+=(--web-browser-flag=--enable-unsafe-swiftshader)
           fi
           # Heavy raster stress and performance benchmarks are local opt-ins.
           # CI retains normal capture, masking, route, and upload validation.
