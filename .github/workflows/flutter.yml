@@ -261,9 +261,10 @@ jobs:
           - browser: safari
             # Pinned to the Intel image on purpose. Safari 27.2 on the Arm
             # images can't hand an ImageBitmap to a web worker, which breaks
-            # the SR JPEG encoder. The Intel images still ship Safari 26.6.
-            # Move back to macos-26 once the Arm image has a fixed Safari.
-            runner: macos-15-intel
+            # the SR JPEG encoder. macos-26-intel still ships macOS 26.6 with
+            # Safari 26.6, the closest match to the last passing Arm image
+            # (20261026.0455). Move back to macos-26 once Safari is fixed there.
+            runner: macos-26-intel
             renderer: canvaskit
             wasm_flag: ''
     steps:
