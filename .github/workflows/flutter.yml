@@ -259,7 +259,11 @@ jobs:
             renderer: canvaskit
             wasm_flag: ''
           - browser: safari
-            runner: macos-26
+            # Safari 27.2 on the macos-26 image cannot allocate IOSurfaces, so
+            # pages draw nothing and transferred ImageBitmaps arrive as null
+            # (actions/runner-images#15474). The xcode-27 image runs macOS 27
+            # with its own Safari build, which that issue does not cover.
+            runner: xcode-27
             renderer: canvaskit
             wasm_flag: ''
     steps:
