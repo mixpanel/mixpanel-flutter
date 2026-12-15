@@ -182,6 +182,21 @@ void main() {
     expect(await mixpanel.getDistinctId(), '');
   });
 
+  test('should still surface errors once mixpanel-js has loaded', () async {
+    // GIVEN a loaded mixpanel-js (it sets __loaded) that is missing a
+    // function, e.g. an older version without get_distinct_id.
+    final sdk = <String, Object?>{'__loaded': true}.jsify() as JSObject;
+    sdk.setProperty('init'.toJS, ((JSString token, JSAny? config) {}).toJS);
+    setWindowMixpanel(sdk);
+    final mixpanel =
+        await Mixpanel.init('test-token', trackAutomaticEvents: false);
+
+    // WHEN / THEN the call fails as it did before the guard, instead of
+    // being skipped silently.
+    await expectLater(
+        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
+  });
+
   for (final optedOut in [true, false]) {
     test('should return $optedOut when mixpanel-js reports opted out $optedOut',
         () async {

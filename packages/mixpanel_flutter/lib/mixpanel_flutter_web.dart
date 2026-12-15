@@ -119,66 +119,29 @@ class MixpanelFlutterPlugin {
       'mixpanel-js not loaded — missing script tag or blocked by an ad '
       'blocker. See the Web section of the mixpanel_flutter README.';
 
-  /// The mixpanel-js function each channel method calls, relative to
-  /// `window.mixpanel`. Before the call is made the plugin checks that the
-  /// function exists, so a missing or not-yet-initialized library never
-  /// surfaces as a JS TypeError to the app.
-  static const Map<String, String> _jsFunctionForMethod = {
-    'setServerURL': 'set_config',
-    'hasOptedOutTracking': 'has_opted_out_tracking',
-    'optInTracking': 'opt_in_tracking',
-    'optOutTracking': 'opt_out_tracking',
-    'setLoggingEnabled': 'set_config',
-    'identify': 'identify',
-    'alias': 'alias',
-    'track': 'track',
-    'trackWithGroups': 'track_with_groups',
-    'setGroup': 'set_group',
-    'addGroup': 'add_group',
-    'removeGroup': 'remove_group',
-    'registerSuperProperties': 'register',
-    'registerSuperPropertiesOnce': 'register_once',
-    'unregisterSuperProperty': 'unregister',
-    'timeEvent': 'time_event',
-    'reset': 'reset',
-    'getDistinctId': 'get_distinct_id',
-    'set': 'people.set',
-    'setOnce': 'people.set_once',
-    'increment': 'people.increment',
-    'append': 'people.append',
-    'union': 'people.union',
-    'remove': 'people.remove',
-    'unset': 'people.unset',
-    'trackCharge': 'people.track_charge',
-    // clearCharge and deleteUsers are left unguarded: their bindings call
-    // functions mixpanel-js doesn't have, and guarding them would turn
-    // today's error into a silent no-op even when mixpanel-js is loaded.
-    'groupSetProperties': 'get_group',
-    'groupSetPropertyOnce': 'get_group',
-    'groupUnsetProperty': 'get_group',
-    'groupRemovePropertyValue': 'get_group',
-    'groupUnionProperty': 'get_group',
-    'areFlagsReady': 'flags.are_flags_ready',
-    'getVariant': 'flags.get_variant',
-    'getVariantValue': 'flags.get_variant',
-    'isEnabled': 'flags.get_variant',
-    'updateFlagsContext': 'flags.update_context',
-    'loadFlags': 'flags.load_flags',
-    'trackScreenView': 'track',
-    'trackScreenLeave': 'track',
-  };
-
   bool _warnedSkippedCall = false;
 
   /// Handles method calls over the MethodChannel of this plugin.
   /// Note: Check the "federated" architecture for a new way of doing this:
   /// https://flutter.dev/go/federated-plugins
   Future<dynamic> handleMethodCall(MethodCall call) async {
-    final jsFunction = _jsFunctionForMethod[call.method];
-    if (jsFunction != null && !_isMixpanelJsFunction(jsFunction)) {
-      _logSkippedCall(call.method, jsFunction);
+    try {
+      return await _dispatch(call);
+    } on PlatformException {
+      rethrow;
+    } catch (e) {
+      // Until mixpanel-js has loaded, window.mixpanel is missing or is the
+      // snippet stub, which only queues some calls; the rest throw a JS
+      // TypeError. Skip those instead of surfacing it to the app. Once
+      // mixpanel-js has loaded, an error is a real one and is rethrown
+      // unchanged, as is any init error so Mixpanel.init fails as before.
+      if (call.method == 'initialize' || _isMixpanelJsLoaded()) rethrow;
+      _logSkippedCall(call.method, e);
       return _resultWhenSkipped(call);
     }
+  }
+
+  Future<dynamic> _dispatch(MethodCall call) async {
     switch (call.method) {
       case 'initialize':
         initialize(call);
@@ -328,10 +291,25 @@ class MixpanelFlutterPlugin {
     return target != null && target.typeofEquals('function');
   }
 
-  void _logSkippedCall(String method, String jsFunction) {
-    final reason = 'mixpanel.$jsFunction is not available. mixpanel-js may be '
-        'missing, blocked or still loading, or Mixpanel.init has not run';
-    developer.log('`$method` skipped: $reason', name: 'Mixpanel');
+  /// Whether the real mixpanel-js has loaded. mixpanel-js sets `__loaded`
+  /// on its instances; the snippet stub and other scripts don't.
+  static bool _isMixpanelJsLoaded() {
+    final mixpanel = globalContext.getProperty<JSAny?>('mixpanel'.toJS);
+    if (mixpanel == null ||
+        !(mixpanel.typeofEquals('object') ||
+            mixpanel.typeofEquals('function'))) {
+      return false;
+    }
+    final loaded = (mixpanel as JSObject).getProperty<JSAny?>('__loaded'.toJS);
+    return loaded != null &&
+        loaded.typeofEquals('boolean') &&
+        (loaded as JSBoolean).toDart;
+  }
+
+  void _logSkippedCall(String method, Object error) {
+    const reason = 'mixpanel-js is not loaded (missing, blocked or still '
+        'loading, or Mixpanel.init has not run)';
+    developer.log('`$method` skipped: $reason: $error', name: 'Mixpanel');
     if (!_warnedSkippedCall) {
       _warnedSkippedCall = true;
       debugPrint('[Mixpanel] `$method` skipped: $reason. Further skipped '
