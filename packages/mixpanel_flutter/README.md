@@ -2,7 +2,7 @@
   <img src="https://user-images.githubusercontent.com/71290498/231855731-2d3774c3-dc41-4595-abfb-9c49f5f84103.png" alt="Mixpanel Flutter SDK" height="150"/>
 </div>
 
-##### _November 02, 2026_ - [v3.2.0](https://github.com/mixpanel/mixpanel-flutter/releases/tag/v3.2.0)
+##### _December 10, 2026_ - [v3.2.1](https://github.com/mixpanel/mixpanel-flutter/releases/tag/v3.2.1)
 
 # Table of Contents
 
@@ -48,7 +48,7 @@ Version 3.x requires iOS 15.0+ and macOS 12.0+, and builds with Xcode 26 or Xcod
 
 ```
    dependencies:
-      mixpanel_flutter: 3.2.0
+      mixpanel_flutter: 3.2.1
 ```
 
 2. Install it \
@@ -64,6 +64,21 @@ Version 3.x requires iOS 15.0+ and macOS 12.0+, and builds with Xcode 26 or Xcod
 ```
 import 'package:mixpanel_flutter/mixpanel_flutter.dart';
 ```
+
+#### iOS and macOS: Swift Package Manager or CocoaPods
+
+**Swift Package Manager** (recommended). Supported from v2.10.0. SPM is on by default from Flutter 3.44. On earlier Flutter versions, or if you turned it off, run:
+
+```
+flutter config --enable-swift-package-manager
+```
+
+See [Flutter's SPM guide](https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers).
+
+**CocoaPods** (deprecated). If Swift Package Manager is turned off, the SDK installs through CocoaPods when you build. No extra steps are needed.
+
+> [!WARNING]
+> CocoaPods support is deprecated and will be removed in a future major version of the SDK, after November 2027. That release will also raise the minimum supported Flutter version to 3.44. We recommend using Swift Package Manager.
 
 #### Flutter Web Support
 

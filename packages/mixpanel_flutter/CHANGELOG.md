@@ -1,5 +1,12 @@
 # Changelog
 
+## [v3.2.1](https://github.com/mixpanel/mixpanel-flutter/tree/v3.2.1) (2026-12-10)
+
+### Fixes
+- stop duplicate Android method-channel replies (SDK-280) ([#304](https://github.com/mixpanel/mixpanel-flutter/pull/304))
+
+[Full Changelog](https://github.com/mixpanel/mixpanel-flutter/compare/v3.2.0...v3.2.1)
+
 ## [v3.2.0](https://github.com/mixpanel/mixpanel-flutter/tree/v3.2.0) (2026-11-02)
 
 ### Features
