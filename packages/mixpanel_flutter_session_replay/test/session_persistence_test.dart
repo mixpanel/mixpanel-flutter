@@ -94,6 +94,45 @@ void main() {
       });
     });
 
+    test('expire records the stop through the marker before writing', () {
+      fakeAsync((async) {
+        // GIVEN a persistence that records stops synchronously
+        final events = <String>[];
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async {
+            events.add('write $id');
+          },
+          markStopped: (id) => events.add('mark $id'),
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN the replay is stopped
+        marked.expire('s');
+
+        // THEN the marker ran first, before the deadline write
+        expect(events, ['mark s', 'write s']);
+      });
+    });
+
+    test('a failing marker does not prevent the deadline write', () {
+      fakeAsync((async) {
+        // GIVEN a marker that throws
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async {
+            writes.add((id, idle, max));
+          },
+          markStopped: (_) => throw StateError('storage unavailable'),
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN the replay is stopped
+        marked.expire('s');
+
+        // THEN the deadlines are still written
+        expect(writes.single.$1, 's');
+      });
+    });
+
     test('expire resets the debounce for the next activity write', () {
       fakeAsync((async) {
         // GIVEN an activity write followed by an expiry

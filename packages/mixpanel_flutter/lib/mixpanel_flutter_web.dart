@@ -266,6 +266,13 @@ class MixpanelFlutterPlugin {
       initConfig['api_host'] = serverURL;
     }
 
+    // Map the cross-platform opt-out default onto the mixpanel-js option. A
+    // value passed explicitly through `config` takes precedence.
+    if (args['optOutTrackingDefault'] == true &&
+        !initConfig.containsKey('opt_out_tracking_by_default')) {
+      initConfig['opt_out_tracking_by_default'] = true;
+    }
+
     // Handle feature flags configuration
     dynamic featureFlags = args['featureFlags'];
     if (featureFlags != null && featureFlags is Map) {
@@ -307,6 +314,12 @@ class MixpanelFlutterPlugin {
       );
     }
     init(token, jsConfig);
+
+    // Apply super properties passed to init, matching the native platforms.
+    final superProperties = args['superProperties'];
+    if (superProperties is Map && superProperties.isNotEmpty) {
+      register(safeJsify(superProperties));
+    }
   }
 
   void handleSetServerURL(MethodCall call) {

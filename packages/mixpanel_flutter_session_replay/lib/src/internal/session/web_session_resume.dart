@@ -6,11 +6,15 @@ import '../../models/session.dart';
 import 'resumable_session.dart';
 
 /// Returns the replay this tab left recording on a previous page load, if
-/// none of its deadlines has passed.
+/// none of its deadlines has passed and it was not stopped.
+///
+/// [isStopped] reports replays recorded as stopped on an earlier page load.
+/// Such a replay is never offered, whatever its stored deadlines say.
 Future<ResumableSession?> checkWebSessionResume({
   required IndexedDbEventQueue queue,
   required Duration maxSessionDuration,
   required MixpanelLogger logger,
+  bool Function(String sessionId)? isStopped,
 }) async {
   // Only a session this tab recorded is a candidate, as in mixpanel-js where
   // the registry is keyed by tab id. Metadata rebuilt by the uploader is
@@ -22,6 +26,11 @@ Future<ResumableSession?> checkWebSessionResume({
   }
 
   final sessionId = metadata['session_id'] as String;
+  if (isStopped?.call(sessionId) ?? false) {
+    logger.info('Previous session $sessionId was stopped; not resuming');
+    return null;
+  }
+
   final sessionStartTime = metadata['session_start_time'] as int;
   final now = clock.now().millisecondsSinceEpoch;
 

@@ -466,7 +466,9 @@ class Mixpanel {
   ///
   ///  * [token] your project token.
   ///  * [optOutTrackingDefault] Optional Whether or not Mixpanel can start tracking by default. See
-  ///  optOutTracking()
+  ///  optOutTracking(). On web this maps to the mixpanel-js
+  ///  `opt_out_tracking_by_default` option; an explicit value for that key in
+  ///  [config] takes precedence.
   ///  * [trackAutomaticEvents] Required Whether or not to collect common mobile events
   ///  include app sessions, first app opens, app updated, etc.
   ///  * [superProperties] Optional super properties to register

@@ -17,6 +17,7 @@ import '../session/replay_lifecycle_policy.dart';
 import '../session/resumable_session.dart';
 import '../session/session_persistence.dart';
 import '../session/web_session_resume.dart';
+import '../session/web_stopped_replay_marker.dart';
 import '../screenshot_capturer.dart';
 import 'gzip_compressor.dart';
 import 'platform_init_types.dart';
@@ -65,6 +66,7 @@ Future<PlatformInitResult> platformInit({
     final SessionPersistence sessionPersistence;
     if (queue case final IndexedDbEventQueue persistent) {
       await _pruneExpiredData(persistent, logger);
+      final stoppedMarker = WebStoppedReplayMarker(token);
       sessionPersistence = StoredSessionPersistence(
         resumable: await _checkSessionResume(
           persistent,
@@ -72,10 +74,12 @@ Future<PlatformInitResult> platformInit({
           // Duration.zero disables the idle timeout, in which case the
           // stored deadline is all there is to go on.
           idleTimeout: web.idleTimeout > Duration.zero ? web.idleTimeout : null,
+          isStopped: stoppedMarker.isStopped,
           logger: logger,
         ),
         logger: logger,
         write: _deadlineWriter(persistent, logger),
+        markStopped: stoppedMarker.mark,
       );
     } else {
       // Injected test queues do not provide browser session persistence.
@@ -194,12 +198,14 @@ Future<ResumableSession?> _checkSessionResume(
   required Duration maxSessionDuration,
   required MixpanelLogger logger,
   Duration? idleTimeout,
+  bool Function(String sessionId)? isStopped,
 }) async {
   try {
     final resumeInfo = await checkWebSessionResume(
       queue: queue,
       maxSessionDuration: maxSessionDuration,
       logger: logger,
+      isStopped: isStopped,
     );
     if (resumeInfo != null) {
       logger.info('Found resumable session: ${resumeInfo.session.id}');

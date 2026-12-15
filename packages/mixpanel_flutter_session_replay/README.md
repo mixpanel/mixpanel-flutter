@@ -255,6 +255,8 @@ Call `.stopRecording()` to stop any active replay data collection. The SDK autom
 sessionReplay.stopRecording();
 ```
 
+On web, a replay can continue across a reload of the same tab. A replay ended with `.stopRecording()` is never continued after a reload, so it is safe to navigate or reload right after calling it. Call `.startRecording()` to begin a new replay.
+
 **Example use cases for manual capture**
 
 | Scenario | Guidance |

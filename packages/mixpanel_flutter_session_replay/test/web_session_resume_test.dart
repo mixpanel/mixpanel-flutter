@@ -319,6 +319,61 @@ void main() {
       expect(result.session.startTime.millisecondsSinceEpoch, 1000000);
     });
 
+    test('does not resume a session recorded as stopped', () async {
+      // GIVEN a stored session whose deadlines are still in the future
+      final session = Session(
+        id: 'session-stopped',
+        startTime: DateTime.fromMillisecondsSinceEpoch(1000000, isUtc: true),
+        status: SessionStatus.active,
+      );
+      await queue.createSessionMetadata(session);
+      final futureMs = DateTime.now().millisecondsSinceEpoch + 3600000;
+      await queue.updateSessionExpiry(
+        sessionId: 'session-stopped',
+        idleExpiresMs: futureMs,
+        maxExpiresMs: futureMs,
+      );
+
+      // WHEN the stop was recorded but the stored expiry never landed
+      final result = await checkWebSessionResume(
+        queue: queue,
+        maxSessionDuration: const Duration(hours: 24),
+        logger: logger,
+        isStopped: (id) => id == 'session-stopped',
+      );
+
+      // THEN the session is not offered for resume
+      expect(result, isNull);
+    });
+
+    test('still resumes a session other than the one recorded as stopped',
+        () async {
+      // GIVEN a live stored session
+      final session = Session(
+        id: 'session-live',
+        startTime: DateTime.fromMillisecondsSinceEpoch(1000000, isUtc: true),
+        status: SessionStatus.active,
+      );
+      await queue.createSessionMetadata(session);
+      final futureMs = DateTime.now().millisecondsSinceEpoch + 3600000;
+      await queue.updateSessionExpiry(
+        sessionId: 'session-live',
+        idleExpiresMs: futureMs,
+        maxExpiresMs: futureMs,
+      );
+
+      // WHEN only an earlier replay was recorded as stopped
+      final result = await checkWebSessionResume(
+        queue: queue,
+        maxSessionDuration: const Duration(hours: 24),
+        logger: logger,
+        isStopped: (id) => id == 'session-earlier',
+      );
+
+      // THEN the live session is resumed
+      expect(result?.session.id, 'session-live');
+    });
+
     test('returns null when max duration exceeded', () async {
       final session = Session(
         id: 'session-expired',
