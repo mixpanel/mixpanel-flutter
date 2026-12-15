@@ -25,7 +25,7 @@ jobs:
       # Autocapture runs in Dart on web too; exercise that path in Chrome.
       - run: flutter test --platform chrome test/autocapture
       # Browser-only suites: the on_track event bridge and web super properties.
-      - run: flutter test --platform chrome test/event_bridge_web_test.dart test/super_properties_web_test.dart
+      - run: flutter test --platform chrome test/event_bridge_web_test.dart test/super_properties_web_test.dart test/init_options_web_test.dart
       # Canary: runs the on_track hook against whatever mixpanel-2-latest the
       # CDN currently serves, which is what the shipped snippet loads. A failure
       # here usually means mixpanel-js changed the hook contract upstream.
@@ -223,6 +223,7 @@ jobs:
           test/gzip_compressor_web_test.dart
           test/indexed_db_event_queue_test.dart
           test/web_session_resume_test.dart
+          test/web_stopped_replay_marker_test.dart
           test/platform_init_web_test.dart
           test/platform_info_web_test.dart
           test/platform_info_web_unknown_test.dart
