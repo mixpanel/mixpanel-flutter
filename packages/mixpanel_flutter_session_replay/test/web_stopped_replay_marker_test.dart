@@ -44,19 +44,41 @@ void main() {
     expect(marker.isStopped('replay-2'), isTrue);
   });
 
-  test('keeps the most recent stopped replays up to the limit', () {
+  test('clear removes only the confirmed replay', () {
+    // GIVEN two stopped replays
     final marker = WebStoppedReplayMarker('token-a');
-    final total = WebStoppedReplayMarker.maxEntries + 5;
-    for (var i = 0; i < total; i++) {
+    marker.mark('replay-1');
+    marker.mark('replay-2');
+
+    // WHEN the first one's expiry is confirmed
+    marker.clear('replay-1');
+
+    // THEN only the second still reads as stopped
+    expect(marker.isStopped('replay-1'), isFalse);
+    expect(marker.isStopped('replay-2'), isTrue);
+
+    // AND clearing the last entry removes the record
+    marker.clear('replay-2');
+    expect(web.window.sessionStorage.getItem('mp_sr_stopped_token-a'), isNull);
+  });
+
+  test('a full list removes the stored tab ID instead of dropping entries', () {
+    // GIVEN a stored tab ID and a full list of unconfirmed stops
+    web.window.sessionStorage.setItem('mp_sr_tab_token-a', 'tab-1');
+    final marker = WebStoppedReplayMarker('token-a');
+    for (var i = 0; i < WebStoppedReplayMarker.maxEntries; i++) {
       marker.mark('replay-$i');
     }
+    expect(web.window.sessionStorage.getItem('mp_sr_tab_token-a'), 'tab-1');
+    expect(marker.isStopped('replay-0'), isTrue);
 
-    expect(marker.isStopped('replay-0'), isFalse);
-    expect(marker.isStopped('replay-${total - 1}'), isTrue);
-    expect(
-      marker.isStopped('replay-${total - WebStoppedReplayMarker.maxEntries}'),
-      isTrue,
-    );
+    // WHEN one more replay is stopped
+    marker.mark('replay-next');
+
+    // THEN the tab ID is gone, so the next load offers none of them, and the
+    // new stop is recorded
+    expect(web.window.sessionStorage.getItem('mp_sr_tab_token-a'), isNull);
+    expect(marker.isStopped('replay-next'), isTrue);
   });
 
   test('reads a single plain ID stored by an earlier version', () {

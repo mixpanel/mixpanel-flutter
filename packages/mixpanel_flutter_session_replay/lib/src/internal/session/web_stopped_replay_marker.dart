@@ -5,16 +5,17 @@ import 'package:web/web.dart' as web;
 
 import '../storage/event_queue_factory_web.dart' show forgetTabOwnerId;
 
-/// Remembers, per token and per browser tab, the replays that were stopped.
+/// Remembers, per token and per browser tab, the replays that were stopped
+/// and whose expired deadlines are not yet confirmed in IndexedDB.
 ///
 /// The list lives in `sessionStorage` and is written synchronously, so it
 /// survives a same-tab reload even when the IndexedDB deadline write for a
-/// stop has not completed. Each stop adds its replay ID, so stopping a later
-/// replay never drops an earlier one. A replay started afterwards gets a new
-/// ID and is unaffected.
+/// stop has not completed. An ID leaves the list only through [clear], once
+/// that write is confirmed, so stopping a later replay never drops an earlier
+/// one. A replay started afterwards gets a new ID and is unaffected.
 class WebStoppedReplayMarker {
-  /// Most recent stopped IDs kept per tab. Older entries belong to replays
-  /// whose stored deadlines have long been written.
+  /// Most unconfirmed stops kept per tab. Reaching it means IndexedDB writes
+  /// keep failing; see [mark].
   @visibleForTesting
   static const maxEntries = 50;
 
@@ -28,22 +29,37 @@ class WebStoppedReplayMarker {
 
   /// Records [sessionId] as stopped.
   ///
-  /// If the record cannot be written, this tab's stored owner ID is removed
-  /// instead, so the next page load gets a new ID and does not offer any
-  /// replay recorded under the old one. The original error is then rethrown
-  /// for the caller to log.
+  /// If the list is full, or cannot be written, this tab's stored owner ID is
+  /// removed instead, so the next page load gets a new ID and offers no
+  /// replay recorded under the old one. A full list then restarts with
+  /// [sessionId] alone; a write error is rethrown for the caller to log.
   void mark(String sessionId) {
     try {
-      final ids = _read()
-        ..remove(sessionId)
-        ..add(sessionId);
-      final kept = ids.length > maxEntries
-          ? ids.sublist(ids.length - maxEntries)
-          : ids;
-      web.window.sessionStorage.setItem(_key, jsonEncode(kept));
+      final ids = _read()..remove(sessionId);
+      if (ids.length >= maxEntries) {
+        forgetTabOwnerId(_token);
+        ids.clear();
+      }
+      ids.add(sessionId);
+      web.window.sessionStorage.setItem(_key, jsonEncode(ids));
     } catch (_) {
       forgetTabOwnerId(_token);
       rethrow;
+    }
+  }
+
+  /// Removes [sessionId] once its expired deadlines are confirmed in storage.
+  void clear(String sessionId) {
+    try {
+      final ids = _read();
+      if (!ids.remove(sessionId)) return;
+      if (ids.isEmpty) {
+        web.window.sessionStorage.removeItem(_key);
+      } else {
+        web.window.sessionStorage.setItem(_key, jsonEncode(ids));
+      }
+    } catch (_) {
+      // Keeping the entry only means the replay stays treated as stopped.
     }
   }
 

@@ -867,13 +867,17 @@ class IndexedDbEventQueue
   /// session_metadata record.
   /// IndexedDB is schemaless for value
   /// fields so no version bump is needed.
-  Future<void> updateSessionExpiry({
+  ///
+  /// Returns whether a stored record was updated. A replay with no stored
+  /// record is left alone and reports `false`.
+  Future<bool> updateSessionExpiry({
     required String sessionId,
     required int idleExpiresMs,
     required int maxExpiresMs,
     int? lastActivityMs,
   }) async {
     await _ensureOpen();
+    var updated = false;
 
     final txn = _transaction(_metadataStore.toJS, 'readwrite');
     final store = txn.objectStore(_metadataStore);
@@ -897,9 +901,11 @@ class IndexedDbEventQueue
       // Adopt a legacy unowned record; never take one from another tab.
       map['owner_id'] ??= ownerId;
       store.put(map.jsify()!);
+      updated = true;
     }.toJS;
 
     await _awaitTransaction(txn);
+    return updated;
   }
 
   /// Read the latest session's metadata including expiry info.

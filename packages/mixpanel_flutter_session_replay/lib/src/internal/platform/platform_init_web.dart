@@ -80,6 +80,7 @@ Future<PlatformInitResult> platformInit({
         logger: logger,
         write: _deadlineWriter(persistent, logger),
         markStopped: stoppedMarker.mark,
+        clearStopped: stoppedMarker.clear,
       );
     } else {
       // Injected test queues do not provide browser session persistence.
@@ -151,13 +152,14 @@ Future<EventQueue> _openQueue({
   }
 }
 
-/// Stores replay deadlines in [queue]. Failures are logged, never thrown.
+/// Stores replay deadlines in [queue]. Failures are logged, never thrown, and
+/// reported as `false`.
 SessionDeadlineWriter _deadlineWriter(
   IndexedDbEventQueue queue,
   MixpanelLogger logger,
 ) => (sessionId, idleExpiresMs, maxExpiresMs, lastActivityMs) async {
   try {
-    await updateWebSessionExpiry(
+    return await updateWebSessionExpiry(
       queue: queue,
       sessionId: sessionId,
       idleExpiresMs: idleExpiresMs,
@@ -166,6 +168,7 @@ SessionDeadlineWriter _deadlineWriter(
     );
   } catch (e) {
     logger.error('Failed to persist session expiry: $e');
+    return false;
   }
 };
 

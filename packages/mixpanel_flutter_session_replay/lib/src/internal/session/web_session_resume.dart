@@ -86,14 +86,15 @@ Future<ResumableSession?> checkWebSessionResume({
   );
 }
 
-Future<void> updateWebSessionExpiry({
+/// Returns whether a stored record was updated.
+Future<bool> updateWebSessionExpiry({
   required IndexedDbEventQueue queue,
   required String sessionId,
   required int idleExpiresMs,
   required int maxExpiresMs,
   int? lastActivityMs,
 }) async {
-  await queue.updateSessionExpiry(
+  return queue.updateSessionExpiry(
     sessionId: sessionId,
     idleExpiresMs: idleExpiresMs,
     maxExpiresMs: maxExpiresMs,
