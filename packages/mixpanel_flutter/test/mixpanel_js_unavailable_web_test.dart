@@ -79,8 +79,11 @@ void main() {
     mixpanel.getPeople().set('name', 'Ada');
     mixpanel.getGroup('company', 'acme').setOnce('size', 'large');
     mixpanel.reset();
-    expect(await mixpanel.getDistinctId(), '');
-    expect(await mixpanel.hasOptedOutTracking(), isFalse);
+    // No distinct ID exists yet, so getDistinctId throws as before, and the
+    // opt-out state is unknown (null).
+    await expectLater(
+        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
+    expect(await mixpanel.hasOptedOutTracking(), isNull);
     final flags = mixpanel.getFeatureFlags();
     expect(await flags.areFlagsReady(), isFalse);
     expect(await flags.isEnabled('flag', true), isTrue);
@@ -166,7 +169,7 @@ void main() {
     // WHEN the app calls Mixpanel before init.
     await callPlugin('track', {'eventName': 'Early', 'properties': {}});
     await callPlugin('identify', {'distinctId': 'user-1'});
-    expect(await callPlugin('getDistinctId'), isNull);
+    await expectLater(callPlugin('getDistinctId'), throwsA(anything));
 
     // THEN the calls are dropped, and calls after init reach the stub.
     expect(jsCalls, isEmpty);
@@ -178,7 +181,7 @@ void main() {
     expect(jsCalls, ['track', 'identify', 'register']);
   });
 
-  test('should report not opted out while the snippet stub is active',
+  test('should report unknown opt-out state while the snippet stub is active',
       () async {
     // GIVEN init ran on the snippet, but mixpanel-js has not loaded, so
     // the stubs return undefined and getters are not defined yet.
@@ -186,9 +189,11 @@ void main() {
     final mixpanel =
         await Mixpanel.init('test-token', trackAutomaticEvents: false);
 
-    // WHEN / THEN getters return their "nothing set" values.
-    expect(await mixpanel.hasOptedOutTracking(), isFalse);
-    expect(await mixpanel.getDistinctId(), '');
+    // WHEN / THEN the opt-out state is unknown (null), and getDistinctId
+    // throws as before, since there is no distinct ID yet.
+    expect(await mixpanel.hasOptedOutTracking(), isNull);
+    await expectLater(
+        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
   });
 
   test('should still surface errors once mixpanel-js has loaded', () async {

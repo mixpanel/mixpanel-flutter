@@ -135,7 +135,13 @@ class MixpanelFlutterPlugin {
       // TypeError. Skip those instead of surfacing it to the app. Once
       // mixpanel-js has loaded, an error is a real one and is rethrown
       // unchanged, as is any init error so Mixpanel.init fails as before.
-      if (call.method == 'initialize' || _isMixpanelJsLoaded()) rethrow;
+      // getDistinctId also still throws, as before: there is no ID yet, and
+      // an empty one could be mistaken for a real value.
+      if (call.method == 'initialize' ||
+          call.method == 'getDistinctId' ||
+          _isMixpanelJsLoaded()) {
+        rethrow;
+      }
       _logSkippedCall(call.method, e);
       return _resultWhenSkipped(call);
     }
@@ -323,6 +329,8 @@ class MixpanelFlutterPlugin {
     final args = call.arguments is Map ? call.arguments as Map : const {};
     switch (call.method) {
       case 'hasOptedOutTracking':
+        // Unknown until mixpanel-js loads (bool? null), as before.
+        return null;
       case 'areFlagsReady':
         return false;
       case 'getVariant':
@@ -333,7 +341,6 @@ class MixpanelFlutterPlugin {
       case 'isEnabled':
         return args['fallbackValue'] as bool? ?? false;
       default:
-        // getDistinctId: the Dart API maps null to ''.
         return null;
     }
   }
@@ -620,12 +627,12 @@ class MixpanelFlutterPlugin {
         .union(name, value is JSArray ? value : <JSAny>[].toJS);
   }
 
-  bool handleHasOptedOutTracking() {
-    // The snippet's stub, used until mixpanel-js loads, returns undefined.
+  bool? handleHasOptedOutTracking() {
+    // The snippet's stub, used until mixpanel-js loads, returns undefined:
+    // the state is unknown then, so return null (the Dart API is bool?).
     final optedOut = has_opted_out_tracking();
-    return optedOut != null &&
-        optedOut.typeofEquals('boolean') &&
-        (optedOut as JSBoolean).toDart;
+    if (optedOut == null || !optedOut.typeofEquals('boolean')) return null;
+    return (optedOut as JSBoolean).toDart;
   }
 
   void handleOptInTracking() {

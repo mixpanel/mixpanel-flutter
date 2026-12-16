@@ -91,6 +91,9 @@ Please add the following snippet to your `web/index.html` inside `<head></head>`
 If the script is blocked, for example by an ad blocker, `Mixpanel.init` throws a `PlatformException` and returns no instance. Catch it and keep the instance nullable so your app still starts:
 
 ```dart
+import 'package:flutter/services.dart';
+import 'package:mixpanel_flutter/mixpanel_flutter.dart';
+
 Mixpanel? mixpanel;
 
 try {
@@ -101,6 +104,8 @@ try {
 
 mixpanel?.track('Sent Message');
 ```
+
+A non-null instance doesn't mean mixpanel-js loaded: if only the library from the CDN is blocked, `init` still succeeds and later calls are skipped.
 
 For ad blockers, proxies, `MIXPANEL_CUSTOM_LIB_URL` and Do Not Track, see [Flutter web in the Mixpanel docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter#web-ad-blockers-and-proxies).
 
