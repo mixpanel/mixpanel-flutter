@@ -12,11 +12,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const channel = MethodChannel('mixpanel_flutter');
+  late MixpanelFlutterPlugin plugin;
   late JSAny? previousMixpanel;
   late List<String> jsCalls;
 
   setUp(() {
-    final plugin = MixpanelFlutterPlugin();
+    plugin = MixpanelFlutterPlugin();
     jsCalls = [];
     previousMixpanel = globalContext.getProperty<JSAny?>('mixpanel'.toJS);
     // The mock channel hands every call to the real web plugin, so the
@@ -55,6 +56,11 @@ void main() {
     return stub;
   }
 
+  /// Sends a call straight to the web plugin, for calls made without an
+  /// instance from a successful `Mixpanel.init`.
+  Future<dynamic> callPlugin(String method, [Object? arguments]) =>
+      plugin.handleMethodCall(MethodCall(method, arguments));
+
   Future<PlatformException> initError() async {
     try {
       await Mixpanel.init('test-token', trackAutomaticEvents: false);
@@ -87,16 +93,20 @@ void main() {
   test(
       'should throw the same PlatformException code as before when '
       'window.mixpanel is missing', () async {
-    // GIVEN mixpanel-js was blocked, so window.mixpanel is undefined.
+    // GIVEN an app holding an initialized instance, and mixpanel-js then
+    // blocked, so window.mixpanel is undefined.
+    setWindowMixpanel(snippetStub());
+    final mixpanel =
+        await Mixpanel.init('test-token', trackAutomaticEvents: false);
     setWindowMixpanel(null);
 
-    // WHEN the app initializes Mixpanel.
+    // WHEN the app initializes Mixpanel again.
     final error = await initError();
 
-    // THEN init throws with the unchanged `error` code, and later calls
-    // are safe no-ops.
+    // THEN init throws with the unchanged `error` code, and calls through
+    // the instance are safe no-ops.
     expect(error.code, 'error');
-    await expectCallsAreSafeNoOps(Mixpanel('test-token'));
+    await expectCallsAreSafeNoOps(mixpanel);
   });
 
   test(
@@ -125,7 +135,7 @@ void main() {
 
     // WHEN the app initializes Mixpanel and tracks anyway.
     final error = await initError();
-    await Mixpanel('test-token').track('Event');
+    await callPlugin('track', {'eventName': 'Event', 'properties': {}});
 
     // THEN init throws as before, and later calls still reach mixpanel-js.
     expect(error.code, 'error');
@@ -152,12 +162,11 @@ void main() {
     // GIVEN the snippet is on the page but Mixpanel.init has not run, so
     // window.mixpanel.track does not exist yet.
     setWindowMixpanel(snippetStub());
-    final early = Mixpanel('test-token');
 
     // WHEN the app calls Mixpanel before init.
-    await early.track('Early');
-    await early.identify('user-1');
-    expect(await early.getDistinctId(), '');
+    await callPlugin('track', {'eventName': 'Early', 'properties': {}});
+    await callPlugin('identify', {'distinctId': 'user-1'});
+    expect(await callPlugin('getDistinctId'), isNull);
 
     // THEN the calls are dropped, and calls after init reach the stub.
     expect(jsCalls, isEmpty);
