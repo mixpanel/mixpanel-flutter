@@ -88,6 +88,27 @@ Please add the following snippet to your `web/index.html` inside `<head></head>`
 <script src="./assets/packages/mixpanel_flutter/assets/mixpanel.js"></script>
 ```
 
+If the script is blocked, for example by an ad blocker, `Mixpanel.init` throws a `PlatformException` and returns no instance. Catch it and keep the instance nullable so your app still starts:
+
+```dart
+import 'package:flutter/services.dart';
+import 'package:mixpanel_flutter/mixpanel_flutter.dart';
+
+Mixpanel? mixpanel;
+
+try {
+  mixpanel = await Mixpanel.init("Your Mixpanel Token", trackAutomaticEvents: false);
+} on PlatformException catch (e) {
+  // mixpanel-js is unavailable: tracking is off on this page.
+}
+
+mixpanel?.track('Sent Message');
+```
+
+A non-null instance doesn't mean mixpanel-js loaded: if only the library from the CDN is blocked, `init` still succeeds and later calls are skipped.
+
+For ad blockers, proxies, `MIXPANEL_CUSTOM_LIB_URL` and Do Not Track, see [Flutter web in the Mixpanel docs](https://docs.mixpanel.com/docs/tracking-methods/sdks/flutter#web-ad-blockers-and-proxies).
+
 ## 2. Initialize Mixpanel
 
 To start tracking with the SDK you must first initialize with your project token. To initialize the SDK, first add `import 'package:mixpanel_flutter/mixpanel_flutter.dart';` and call `Mixpanel.init(token, trackAutomaticEvents);` with your project token and automatic events setting as it's arguments. You can find your token in [project settings](https://mixpanel.com/settings/project).

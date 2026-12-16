@@ -115,10 +115,39 @@ class MixpanelFlutterPlugin {
     channel.setMethodCallHandler(pluginInstance.handleMethodCall);
   }
 
+  static const String _jsNotLoadedMessage =
+      'mixpanel-js not loaded — missing script tag or blocked by an ad '
+      'blocker. See the Web section of the mixpanel_flutter README.';
+
+  bool _warnedSkippedCall = false;
+
   /// Handles method calls over the MethodChannel of this plugin.
   /// Note: Check the "federated" architecture for a new way of doing this:
   /// https://flutter.dev/go/federated-plugins
   Future<dynamic> handleMethodCall(MethodCall call) async {
+    try {
+      return await _dispatch(call);
+    } on PlatformException {
+      rethrow;
+    } catch (e) {
+      // Until mixpanel-js has loaded, window.mixpanel is missing or is the
+      // snippet stub, which only queues some calls; the rest throw a JS
+      // TypeError. Skip those instead of surfacing it to the app. Once
+      // mixpanel-js has loaded, an error is a real one and is rethrown
+      // unchanged, as is any init error so Mixpanel.init fails as before.
+      // getDistinctId also still throws, as before: there is no ID yet, and
+      // an empty one could be mistaken for a real value.
+      if (call.method == 'initialize' ||
+          call.method == 'getDistinctId' ||
+          _isMixpanelJsLoaded()) {
+        rethrow;
+      }
+      _logSkippedCall(call.method, e);
+      return _resultWhenSkipped(call);
+    }
+  }
+
+  Future<dynamic> _dispatch(MethodCall call) async {
     switch (call.method) {
       case 'initialize':
         initialize(call);
@@ -255,6 +284,67 @@ class MixpanelFlutterPlugin {
     }
   }
 
+  /// Whether `window.mixpanel.<path>` is a callable function.
+  static bool _isMixpanelJsFunction(String path) {
+    JSAny? target = globalContext.getProperty<JSAny?>('mixpanel'.toJS);
+    for (final name in path.split('.')) {
+      if (target == null ||
+          !(target.typeofEquals('object') || target.typeofEquals('function'))) {
+        return false;
+      }
+      target = (target as JSObject).getProperty<JSAny?>(name.toJS);
+    }
+    return target != null && target.typeofEquals('function');
+  }
+
+  /// Whether the real mixpanel-js has loaded. mixpanel-js sets `__loaded`
+  /// on its instances; the snippet stub and other scripts don't.
+  static bool _isMixpanelJsLoaded() {
+    final mixpanel = globalContext.getProperty<JSAny?>('mixpanel'.toJS);
+    if (mixpanel == null ||
+        !(mixpanel.typeofEquals('object') ||
+            mixpanel.typeofEquals('function'))) {
+      return false;
+    }
+    final loaded = (mixpanel as JSObject).getProperty<JSAny?>('__loaded'.toJS);
+    return loaded != null &&
+        loaded.typeofEquals('boolean') &&
+        (loaded as JSBoolean).toDart;
+  }
+
+  void _logSkippedCall(String method, Object error) {
+    const reason = 'mixpanel-js is not loaded (missing, blocked or still '
+        'loading, or Mixpanel.init has not run)';
+    developer.log('`$method` skipped: $reason: $error', name: 'Mixpanel');
+    if (!_warnedSkippedCall) {
+      _warnedSkippedCall = true;
+      debugPrint('[Mixpanel] `$method` skipped: $reason. Further skipped '
+          'calls are logged to the `Mixpanel` developer log only.');
+    }
+  }
+
+  /// What a skipped call returns: the value the Dart API would see when
+  /// nothing is set, so callers never get a type error.
+  dynamic _resultWhenSkipped(MethodCall call) {
+    final args = call.arguments is Map ? call.arguments as Map : const {};
+    switch (call.method) {
+      case 'hasOptedOutTracking':
+        // Unknown until mixpanel-js loads (bool? null), as before.
+        return null;
+      case 'areFlagsReady':
+        return false;
+      case 'getVariant':
+        return _jsVariantToMap(
+            null, args['fallback'] as Map<Object?, Object?>? ?? {});
+      case 'getVariantValue':
+        return args['fallbackValue'];
+      case 'isEnabled':
+        return args['fallbackValue'] as bool? ?? false;
+      default:
+        return null;
+    }
+  }
+
   void initialize(MethodCall call) {
     Map<Object?, Object?> args = call.arguments as Map<Object?, Object?>;
     String token = args['token'] as String;
@@ -306,7 +396,16 @@ class MixpanelFlutterPlugin {
         name: 'Mixpanel',
       );
     }
-    init(token, jsConfig);
+    try {
+      init(token, jsConfig);
+    } catch (e) {
+      // Always logged, then rethrown unchanged so Mixpanel.init fails with
+      // the same PlatformException as before.
+      debugPrint(_isMixpanelJsFunction('init')
+          ? '[Mixpanel] mixpanel.init failed: $e'
+          : '[Mixpanel] $_jsNotLoadedMessage');
+      rethrow;
+    }
   }
 
   void handleSetServerURL(MethodCall call) {
@@ -528,8 +627,12 @@ class MixpanelFlutterPlugin {
         .union(name, value is JSArray ? value : <JSAny>[].toJS);
   }
 
-  bool handleHasOptedOutTracking() {
-    return has_opted_out_tracking();
+  bool? handleHasOptedOutTracking() {
+    // The snippet's stub, used until mixpanel-js loads, returns undefined:
+    // the state is unknown then, so return null (the Dart API is bool?).
+    final optedOut = has_opted_out_tracking();
+    if (optedOut == null || !optedOut.typeofEquals('boolean')) return null;
+    return (optedOut as JSBoolean).toDart;
   }
 
   void handleOptInTracking() {
