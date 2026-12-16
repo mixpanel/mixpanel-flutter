@@ -35,8 +35,20 @@ final _resolvedOwnerIds = <String, String>{};
 String resolveTabOwnerId(String token) =>
     _resolvedOwnerIds[token] ??= _readOrCreateTabOwnerId(token);
 
+String _tabKeySuffix(String token) =>
+    token.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+
+/// Removes this tab's stored owner ID for [token], so the next page load
+/// generates a new one and offers no replay recorded under the current ID.
+/// The ID already resolved by this page is kept until it unloads.
+void forgetTabOwnerId(String token) {
+  try {
+    web.window.sessionStorage.removeItem('mp_sr_tab_${_tabKeySuffix(token)}');
+  } catch (_) {}
+}
+
 String _readOrCreateTabOwnerId(String token) {
-  final suffix = token.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+  final suffix = _tabKeySuffix(token);
   final idKey = 'mp_sr_tab_$suffix';
   final liveKey = 'mp_sr_tab_live_$suffix';
   try {

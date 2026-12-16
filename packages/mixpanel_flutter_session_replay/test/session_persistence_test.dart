@@ -19,6 +19,7 @@ void main() {
       persistence = StoredSessionPersistence(
         write: (id, idle, max, lastActivity) async {
           writes.add((id, idle, max));
+          return true;
         },
         logger: MixpanelLogger(LogLevel.none),
       );
@@ -94,6 +95,93 @@ void main() {
       });
     });
 
+    test('expire records the stop through the marker before writing', () {
+      fakeAsync((async) {
+        // GIVEN a persistence that records stops synchronously
+        final events = <String>[];
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async {
+            events.add('write $id');
+            return true;
+          },
+          markStopped: (id) => events.add('mark $id'),
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN the replay is stopped
+        marked.expire('s');
+
+        // THEN the marker ran first, before the deadline write
+        expect(events, ['mark s', 'write s']);
+      });
+    });
+
+    test('expire clears the stop once the deadlines are stored', () {
+      fakeAsync((async) {
+        // GIVEN a write that confirms the stored record was updated
+        final cleared = <String>[];
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async => true,
+          markStopped: (_) {},
+          clearStopped: cleared.add,
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN the replay is stopped and the write completes
+        marked.expire('s');
+        async.flushMicrotasks();
+
+        // THEN the stop record is cleared
+        expect(cleared, ['s']);
+      });
+    });
+
+    test('expire keeps the stop when the deadlines were not stored', () {
+      fakeAsync((async) {
+        // GIVEN writes that store nothing or fail
+        final cleared = <String>[];
+        var fail = false;
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async {
+            if (fail) throw StateError('storage unavailable');
+            return false;
+          },
+          markStopped: (_) {},
+          clearStopped: cleared.add,
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN replays are stopped
+        marked.expire('not-stored');
+        fail = true;
+        marked.expire('failed');
+        async.flushMicrotasks();
+
+        // THEN neither stop record is cleared
+        expect(cleared, isEmpty);
+      });
+    });
+
+    test('a failing marker does not prevent the deadline write', () {
+      fakeAsync((async) {
+        // GIVEN a marker that throws
+        final marked = StoredSessionPersistence(
+          write: (id, idle, max, lastActivity) async {
+            writes.add((id, idle, max));
+            return true;
+          },
+          markStopped: (_) => throw StateError('storage unavailable'),
+          logger: MixpanelLogger(LogLevel.none),
+        );
+
+        // WHEN the replay is stopped
+        marked.expire('s');
+
+        // THEN the deadlines are still written
+        expect(writes.single.$1, 's');
+      });
+    });
+
     test('expire resets the debounce for the next activity write', () {
       fakeAsync((async) {
         // GIVEN an activity write followed by an expiry
@@ -120,8 +208,10 @@ void main() {
         ),
       );
       persistence = StoredSessionPersistence(
-        write: (id, idle, max, lastActivity) async =>
-            writes.add((id, idle, max)),
+        write: (id, idle, max, lastActivity) async {
+          writes.add((id, idle, max));
+          return true;
+        },
         logger: MixpanelLogger(LogLevel.none),
         resumable: staged,
       );
@@ -135,8 +225,10 @@ void main() {
     test('discarding a staged replay expires its record', () {
       // GIVEN
       persistence = StoredSessionPersistence(
-        write: (id, idle, max, lastActivity) async =>
-            writes.add((id, idle, max)),
+        write: (id, idle, max, lastActivity) async {
+          writes.add((id, idle, max));
+          return true;
+        },
         logger: MixpanelLogger(LogLevel.none),
         resumable: ResumableSession(
           Session(

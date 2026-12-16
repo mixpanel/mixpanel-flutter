@@ -384,12 +384,13 @@ void main() {
         );
         await storage.createSessionMetadata(session);
 
-        await storage.updateSessionExpiry(
+        final updated = await storage.updateSessionExpiry(
           sessionId: 'session1',
           idleExpiresMs: 5000000,
           maxExpiresMs: 9000000,
         );
 
+        expect(updated, isTrue);
         final metadata = await storage.getLatestSessionMetadata();
         expect(metadata, isNotNull);
         expect(metadata!['session_id'], 'session1');
@@ -399,12 +400,13 @@ void main() {
 
       test('updateSessionExpiry is no-op for non-existent session', () async {
         // Should not throw
-        await storage.updateSessionExpiry(
+        final updated = await storage.updateSessionExpiry(
           sessionId: 'non-existent',
           idleExpiresMs: 5000000,
           maxExpiresMs: 9000000,
         );
 
+        expect(updated, isFalse);
         final metadata = await storage.getLatestSessionMetadata();
         expect(metadata, isNull);
       });

@@ -5,14 +5,23 @@ import 'recording_limits.dart';
 import 'resumable_session.dart';
 import 'session_lifetime.dart';
 
-/// Writes a replay's deadlines to storage, in epoch milliseconds.
+/// Writes a replay's deadlines to storage, in epoch milliseconds. Completes
+/// with whether a stored record was updated.
 typedef SessionDeadlineWriter =
-    Future<void> Function(
+    Future<bool> Function(
       String sessionId,
       int idleExpiresMs,
       int maxExpiresMs,
       int? lastActivityMs,
     );
+
+/// Records synchronously that a replay was stopped, so a page reload cannot
+/// resume it even if the asynchronous deadline write never completes.
+typedef StoppedReplayMarker = void Function(String sessionId);
+
+/// Forgets a stop recorded by a [StoppedReplayMarker], once the replay's
+/// expired deadlines are confirmed in storage.
+typedef StoppedReplayClearer = void Function(String sessionId);
 
 /// Carries a replay across page loads: stores its deadlines while it records
 /// and hands a stored replay back to be resumed.
@@ -72,6 +81,8 @@ class StoredSessionPersistence implements SessionPersistence {
   bool get persistsAcrossLoads => true;
 
   final SessionDeadlineWriter _write;
+  final StoppedReplayMarker? _markStopped;
+  final StoppedReplayClearer? _clearStopped;
   final MixpanelLogger _logger;
   ResumableSession? _resumable;
 
@@ -82,7 +93,11 @@ class StoredSessionPersistence implements SessionPersistence {
     required SessionDeadlineWriter write,
     required MixpanelLogger logger,
     ResumableSession? resumable,
+    StoppedReplayMarker? markStopped,
+    StoppedReplayClearer? clearStopped,
   }) : _write = write,
+       _markStopped = markStopped,
+       _clearStopped = clearStopped,
        _logger = logger,
        _resumable = resumable;
 
@@ -132,6 +147,7 @@ class StoredSessionPersistence implements SessionPersistence {
         null,
         'coordinator',
       );
+      return false;
     });
   }
 
@@ -139,17 +155,36 @@ class StoredSessionPersistence implements SessionPersistence {
   /// happened. IndexedDB runs readwrite transactions on the same store in
   /// creation order, so an earlier in-flight activity write cannot land after
   /// this one and revive the session.
+  /// The stop is first recorded synchronously through the marker, so it holds
+  /// across a reload even if the deadline write below never lands. The record
+  /// is cleared once that write is confirmed.
   @override
   void expire(String sessionId) {
-    _lastWriteTime = null;
-    final expiredMs = clock.now().millisecondsSinceEpoch - 1;
-    _write(sessionId, expiredMs, expiredMs, expiredMs).catchError((Object e) {
+    try {
+      _markStopped?.call(sessionId);
+    } catch (e) {
       _logger.error(
-        'Failed to expire persisted session: $e',
+        'Failed to record stopped session: $e',
         null,
         null,
         'coordinator',
       );
-    });
+    }
+    _lastWriteTime = null;
+    final expiredMs = clock.now().millisecondsSinceEpoch - 1;
+    _write(sessionId, expiredMs, expiredMs, expiredMs)
+        .then((stored) {
+          // The stop record is only needed until the expired deadlines are in
+          // storage. Until then it is kept, whatever else is stopped later.
+          if (stored) _clearStopped?.call(sessionId);
+        })
+        .catchError((Object e) {
+          _logger.error(
+            'Failed to expire persisted session: $e',
+            null,
+            null,
+            'coordinator',
+          );
+        });
   }
 }

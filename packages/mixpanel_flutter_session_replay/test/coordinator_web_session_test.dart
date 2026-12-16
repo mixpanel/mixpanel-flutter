@@ -59,7 +59,10 @@ void main() {
     }) {
       final persistence = StoredSessionPersistence(
         resumable: resumable,
-        write: persistIdleExpiry ?? (_, _, _, _) async {},
+        write: (id, idle, max, lastActivity) async {
+          await persistIdleExpiry?.call(id, idle, max, lastActivity);
+          return true;
+        },
         logger: logger,
       );
       return SessionReplayCoordinator(
