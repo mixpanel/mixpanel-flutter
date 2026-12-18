@@ -133,7 +133,7 @@ On Android, iOS and macOS the native SDKs do not persist this setting and reset 
 </application>
 ```
 
-On web, the option maps to the mixpanel-js `ip` config.
+On web, the option maps to the mixpanel-js `ip` config. If you pass both `useIpAddressForGeolocation` and an `ip` key in `config`, `useIpAddressForGeolocation` wins.
 
 Turning this off only affects data sent from then on. It does not remove location properties already stored on events or user profiles.
 

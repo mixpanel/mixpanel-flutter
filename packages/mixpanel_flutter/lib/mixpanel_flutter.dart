@@ -480,7 +480,8 @@ class Mixpanel {
   ///  * [useIpAddressForGeolocation] Optional. Whether Mixpanel uses the client IP address
   ///  to geolocate events and profile updates. Pass false to turn it off before anything
   ///  is sent, including events queued from a previous app launch. Omit (null) to keep
-  ///  the platform default, which is true. See [setUseIpAddressForGeolocation].
+  ///  the platform default, which is true. On web, when set, it overrides an `ip` key
+  ///  passed in [config]. See [setUseIpAddressForGeolocation].
   ///
   static Future<Mixpanel> init(String token,
       {bool optOutTrackingDefault = false,

@@ -69,6 +69,28 @@ void main() {
     expect(initConfig!['ip'], isFalse);
   });
 
+  test('init useIpAddressForGeolocation overrides an ip key in config',
+      () async {
+    await Mixpanel.init(
+      'test-token',
+      trackAutomaticEvents: false,
+      config: {'ip': false},
+      useIpAddressForGeolocation: true,
+    );
+    expect(initConfig!['ip'], isTrue);
+  });
+
+  test('setUseIpAddressForGeolocation logs instead of throwing on a bad value',
+      () async {
+    await Mixpanel.init('test-token', trackAutomaticEvents: false);
+    final plugin = MixpanelFlutterPlugin();
+    await plugin.handleMethodCall(
+        const MethodCall('setUseIpAddressForGeolocation', <String, Object?>{}));
+    await plugin.handleMethodCall(
+        const MethodCall('setUseIpAddressForGeolocation', null));
+    expect(setConfigCalls, isEmpty);
+  });
+
   test('setUseIpAddressForGeolocation calls set_config with ip', () async {
     final mixpanel =
         await Mixpanel.init('test-token', trackAutomaticEvents: false);

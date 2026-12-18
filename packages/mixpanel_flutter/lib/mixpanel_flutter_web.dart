@@ -324,9 +324,16 @@ class MixpanelFlutterPlugin {
   }
 
   void handleSetUseIpAddressForGeolocation(MethodCall call) {
-    Map<Object?, Object?> args = call.arguments as Map<Object?, Object?>;
-    bool useIpAddressForGeolocation =
-        args['useIpAddressForGeolocation'] as bool;
+    final args = call.arguments;
+    final useIpAddressForGeolocation =
+        args is Map ? args['useIpAddressForGeolocation'] : null;
+    if (useIpAddressForGeolocation is! bool) {
+      developer.log(
+        '`setUseIpAddressForGeolocation` failed: useIpAddressForGeolocation must be a bool',
+        name: 'Mixpanel',
+      );
+      return;
+    }
     set_config(safeJsify({'ip': useIpAddressForGeolocation}));
   }
 
