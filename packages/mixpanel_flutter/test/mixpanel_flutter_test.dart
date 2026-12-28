@@ -124,6 +124,17 @@ void main() {
       );
     });
 
+    test('check initialize with useIpAddressForGeolocation forwards to native',
+        () async {
+      _mixpanel = await Mixpanel.init(
+        "test token",
+        trackAutomaticEvents: true,
+        useIpAddressForGeolocation: false,
+      );
+      expect(methodCall?.method, 'initialize');
+      expect(methodCall?.arguments['useIpAddressForGeolocation'], false);
+    });
+
     test('check initialize omits serverURL when blank', () async {
       _mixpanel = await Mixpanel.init(
         "test token",

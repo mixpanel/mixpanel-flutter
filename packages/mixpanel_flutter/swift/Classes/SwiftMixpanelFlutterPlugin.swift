@@ -290,6 +290,9 @@ public class SwiftMixpanelFlutterPlugin: NSObject, FlutterPlugin {
             featureFlagOptions: featureFlagOptions
         )
         instance = Mixpanel.initialize(options: options)
+        if let useIpAddressForGeolocation = arguments["useIpAddressForGeolocation"] as? Bool {
+            instance?.useIPAddressForGeoLocation = useIpAddressForGeolocation
+        }
 
         result(nil)
     }
