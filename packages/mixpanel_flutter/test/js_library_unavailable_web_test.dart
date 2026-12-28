@@ -35,7 +35,7 @@ void main() {
     expect(await mixpanel.getFeatureFlags().isEnabled('flag', true), isTrue);
   }
 
-  test('init completes and calls are ignored when mixpanel.js is blocked',
+  test('should complete init and ignore calls when mixpanel.js is blocked',
       () async {
     globalContext.setProperty('mixpanel'.toJS, null);
 
@@ -45,7 +45,7 @@ void main() {
     expect(await mixpanel.getDistinctId(), '');
   });
 
-  test('calls made before init are ignored', () async {
+  test('should ignore calls when made before init', () async {
     // Before init, the snippet only defines `init`.
     final snippet = JSObject();
     snippet.setProperty('init'.toJS, ((JSAny? token, JSAny? config) {}).toJS);
@@ -54,7 +54,7 @@ void main() {
     await expectCallsIgnored(Mixpanel('token'));
   });
 
-  test('track is queued by the snippet while the full library is loading',
+  test('should queue track in the snippet when the full library is loading',
       () async {
     final tracked = <String>[];
     final snippet = JSObject();
