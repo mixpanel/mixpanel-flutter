@@ -8,6 +8,8 @@ class MixpanelManager {
       _instance = await Mixpanel.init("YOUR_PROJECT_TOKEN",
           optOutTrackingDefault: false,
           trackAutomaticEvents: true,
+          // Don't derive the user's location from their IP address.
+          useIpAddressForGeolocation: false,
           featureFlags: FeatureFlagsConfig(enabled: true),
           autocaptureOptions: const AutocaptureOptions(
             clickOptions: ClickOptions(),

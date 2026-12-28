@@ -48,20 +48,20 @@ void main() {
     globalContext.setProperty('mixpanel'.toJS, previousMixpanel);
   });
 
-  test('init passes useIpAddressForGeolocation as ip', () async {
+  test('should set ip when init gets useIpAddressForGeolocation', () async {
     await Mixpanel.init('token',
         trackAutomaticEvents: false, useIpAddressForGeolocation: false);
 
     expect(initConfig, {'ip': false});
   });
 
-  test('init leaves ip unset by default', () async {
+  test('should leave ip unset when init gets no useIpAddressForGeolocation', () async {
     await Mixpanel.init('token', trackAutomaticEvents: false);
 
     expect(initConfig, isEmpty);
   });
 
-  test('setUseIpAddressForGeolocation updates ip', () async {
+  test('should update ip when setUseIpAddressForGeolocation is called', () async {
     final mixpanel = await Mixpanel.init('token', trackAutomaticEvents: false);
 
     mixpanel.setUseIpAddressForGeolocation(false);
