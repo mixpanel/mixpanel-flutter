@@ -30,7 +30,6 @@ void main() {
   Future<void> expectCallsIgnored(Mixpanel mixpanel) async {
     await mixpanel.track('event');
     await mixpanel.identify('user');
-    expect(await mixpanel.getDistinctId(), '');
     expect(await mixpanel.hasOptedOutTracking(), isNull);
     expect(await mixpanel.getFeatureFlags().areFlagsReady(), isFalse);
     expect(await mixpanel.getFeatureFlags().isEnabled('flag', true), isTrue);
@@ -43,6 +42,7 @@ void main() {
     final mixpanel = await Mixpanel.init('token', trackAutomaticEvents: false);
 
     await expectCallsIgnored(mixpanel);
+    expect(await mixpanel.getDistinctId(), '');
   });
 
   test('calls made before init are ignored', () async {
@@ -70,7 +70,8 @@ void main() {
     await mixpanel.track('event');
 
     expect(tracked, ['event']);
-    expect(await mixpanel.getDistinctId(), '');
     expect(await mixpanel.getFeatureFlags().areFlagsReady(), isFalse);
+    await expectLater(
+        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
   });
 }

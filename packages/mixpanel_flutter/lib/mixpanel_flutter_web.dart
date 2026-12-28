@@ -123,9 +123,11 @@ class MixpanelFlutterPlugin {
       case 'stopEventBridge':
         return true;
       case 'initialize':
+      // Still throws until the full library loads, so that an app can't mistake
+      // an empty id for a real one.
+      case 'getDistinctId':
         return _hasJsFunction('init');
       // Not stubbed by the snippet, so only available once the full library loads.
-      case 'getDistinctId':
       case 'hasOptedOutTracking':
       case 'areFlagsReady':
       case 'updateFlagsContext':
