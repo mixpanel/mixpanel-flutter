@@ -21,6 +21,7 @@ void main() {
     previousMixpanel = globalContext.getProperty<JSAny?>('mixpanel'.toJS);
     final sdk = <String, Object?>{}.jsify() as JSObject;
     sdk.setProperty('init'.toJS, ((JSString token, JSObject config) {}).toJS);
+    sdk.setProperty('track'.toJS, ((JSAny? name, JSAny? properties) {}).toJS);
     sdk.setProperty(
       'register'.toJS,
       ((JSAny? properties, [JSAny? options]) {

@@ -115,10 +115,40 @@ class MixpanelFlutterPlugin {
     channel.setMethodCallHandler(pluginInstance.handleMethodCall);
   }
 
+  /// Whether the JavaScript that [method] relies on can be called. It can't when
+  /// mixpanel.js is missing or blocked, or before `init`.
+  static bool _isAvailable(String method) {
+    switch (method) {
+      case 'startEventBridge':
+      case 'stopEventBridge':
+      // These throw instead of being ignored, so that an app can't mistake an
+      // empty id for a real one, or a skipped fetch for loaded flags.
+      case 'getDistinctId':
+      case 'loadFlags':
+        return true;
+      case 'initialize':
+        return _hasJsFunction('init');
+      // Not stubbed by the snippet, so only available once the full library loads.
+      case 'hasOptedOutTracking':
+      case 'areFlagsReady':
+        return _hasJsFunction('get_distinct_id');
+      default:
+        return _hasJsFunction('track');
+    }
+  }
+
+  static bool _hasJsFunction(String name) =>
+      globalContext.getProperty<JSObject?>('mixpanel'.toJS)?.has(name) ?? false;
+
   /// Handles method calls over the MethodChannel of this plugin.
   /// Note: Check the "federated" architecture for a new way of doing this:
   /// https://flutter.dev/go/federated-plugins
   Future<dynamic> handleMethodCall(MethodCall call) async {
+    if (!_isAvailable(call.method)) {
+      debugPrint('[Mixpanel] `${call.method}` ignored: the Mixpanel JavaScript '
+          'library is blocked, still loading or not initialized');
+      return null;
+    }
     switch (call.method) {
       case 'initialize':
         initialize(call);
