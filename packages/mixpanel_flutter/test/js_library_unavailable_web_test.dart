@@ -33,6 +33,15 @@ void main() {
     expect(await mixpanel.hasOptedOutTracking(), isNull);
     expect(await mixpanel.getFeatureFlags().areFlagsReady(), isFalse);
     expect(await mixpanel.getFeatureFlags().isEnabled('flag', true), isTrue);
+    await mixpanel.getFeatureFlags().updateContext({'plan': 'pro'});
+  }
+
+  // Their result would be wrong if they were ignored, so they throw instead.
+  Future<void> expectResultCallsThrow(Mixpanel mixpanel) async {
+    await expectLater(
+        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
+    await expectLater(mixpanel.getFeatureFlags().loadFlags(),
+        throwsA(isA<PlatformException>()));
   }
 
   test('should complete init and ignore calls when mixpanel.js is blocked',
@@ -42,7 +51,7 @@ void main() {
     final mixpanel = await Mixpanel.init('token', trackAutomaticEvents: false);
 
     await expectCallsIgnored(mixpanel);
-    expect(await mixpanel.getDistinctId(), '');
+    await expectResultCallsThrow(mixpanel);
   });
 
   test('should ignore calls when made before init', () async {
@@ -51,7 +60,9 @@ void main() {
     snippet.setProperty('init'.toJS, ((JSAny? token, JSAny? config) {}).toJS);
     globalContext.setProperty('mixpanel'.toJS, snippet);
 
-    await expectCallsIgnored(Mixpanel('token'));
+    final mixpanel = Mixpanel('token');
+    await expectCallsIgnored(mixpanel);
+    await expectResultCallsThrow(mixpanel);
   });
 
   test('should queue track in the snippet when the full library is loading',
@@ -71,7 +82,8 @@ void main() {
 
     expect(tracked, ['event']);
     expect(await mixpanel.getFeatureFlags().areFlagsReady(), isFalse);
-    await expectLater(
-        mixpanel.getDistinctId(), throwsA(isA<PlatformException>()));
+    await expectResultCallsThrow(mixpanel);
+    await expectLater(mixpanel.getFeatureFlags().updateContext({'plan': 'pro'}),
+        throwsA(isA<PlatformException>()));
   });
 }

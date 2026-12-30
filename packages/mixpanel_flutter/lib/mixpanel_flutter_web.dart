@@ -121,17 +121,16 @@ class MixpanelFlutterPlugin {
     switch (method) {
       case 'startEventBridge':
       case 'stopEventBridge':
+      // These throw instead of being ignored, so that an app can't mistake an
+      // empty id for a real one, or a skipped fetch for loaded flags.
+      case 'getDistinctId':
+      case 'loadFlags':
         return true;
       case 'initialize':
-      // Still throws until the full library loads, so that an app can't mistake
-      // an empty id for a real one.
-      case 'getDistinctId':
         return _hasJsFunction('init');
       // Not stubbed by the snippet, so only available once the full library loads.
       case 'hasOptedOutTracking':
       case 'areFlagsReady':
-      case 'updateFlagsContext':
-      case 'loadFlags':
         return _hasJsFunction('get_distinct_id');
       default:
         return _hasJsFunction('track');
