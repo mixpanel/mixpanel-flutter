@@ -910,6 +910,9 @@ class Mixpanel {
   /// ```
   ///
   /// return Future<String> the distinct id associated with Mixpanel event and People Analytics
+  ///
+  /// On web, throws [PlatformException] if the Mixpanel JavaScript library is
+  /// blocked, still loading or not initialized.
   Future<String> getDistinctId() {
     return _channel
         .invokeMethod<String>('getDistinctId')
@@ -1347,6 +1350,9 @@ class FeatureFlags {
   /// After setting the new context, the SDK automatically re-fetches flags
   /// from Mixpanel servers. The returned [Future] completes when the
   /// re-fetch is done.
+  ///
+  /// On web, throws [PlatformException] while the Mixpanel JavaScript library
+  /// is still loading.
   Future<void> updateContext(Map<String, dynamic> context,
       {Map<String, dynamic>? options}) async {
     await _channel.invokeMethod<void>('updateFlagsContext', <String, dynamic>{
@@ -1365,6 +1371,9 @@ class FeatureFlags {
   /// (e.g., network error). This is intentional — unlike other SDK methods
   /// that fail silently, `loadFlags` propagates errors so developers can
   /// implement kill-switch scenarios and respond to flag loading failures.
+  ///
+  /// On web, throws [PlatformException] if the Mixpanel JavaScript library is
+  /// blocked, still loading or not initialized.
   Future<void> loadFlags() async {
     await _channel.invokeMethod<void>(
         'loadFlags', <String, dynamic>{'token': _token});
