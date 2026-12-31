@@ -325,6 +325,11 @@ public class MixpanelFlutterPlugin implements FlutterPlugin, MethodCallHandler {
         boolean trackAutoEvents = trackAutomaticEvents == null ? true : trackAutomaticEvents;
         mixpanel = MixpanelAPI.getInstance(context, token, trackAutoEvents, optionsBuilder.build());
 
+        Boolean useIpAddressForGeolocation = call.<Boolean>argument("useIpAddressForGeolocation");
+        if (useIpAddressForGeolocation != null) {
+            mixpanel.setUseIpAddressForGeolocation(useIpAddressForGeolocation);
+        }
+
         result.success(Integer.toString(mixpanel.hashCode()));
     }
 

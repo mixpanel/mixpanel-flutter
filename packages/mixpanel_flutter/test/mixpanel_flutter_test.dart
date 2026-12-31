@@ -124,6 +124,33 @@ void main() {
       );
     });
 
+    test('check initialize with useIpAddressForGeolocation forwards to native',
+        () async {
+      _mixpanel = await Mixpanel.init(
+        "test token",
+        trackAutomaticEvents: true,
+        useIpAddressForGeolocation: false,
+      );
+      expect(
+        methodCall,
+        isMethodCall(
+          'initialize',
+          arguments: <String, dynamic>{
+            'token': "test token",
+            'optOutTrackingDefault': false,
+            'trackAutomaticEvents': true,
+            'mixpanelProperties': {
+              '\$lib_version': sdkVersion,
+              'mp_lib': 'flutter',
+            },
+            'superProperties': null,
+            'config': null,
+            'useIpAddressForGeolocation': false,
+          },
+        ),
+      );
+    });
+
     test('check initialize omits serverURL when blank', () async {
       _mixpanel = await Mixpanel.init(
         "test token",

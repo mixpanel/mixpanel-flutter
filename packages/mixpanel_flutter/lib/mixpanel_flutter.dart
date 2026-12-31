@@ -477,6 +477,10 @@ class Mixpanel {
   ///  * [featureFlags] Optional Feature flags configuration
   ///  * [serverURL] Optional base URL for Mixpanel API requests. Use for EU/India data
   ///  residency or a custom proxy. Defaults to https://api.mixpanel.com
+  ///  * [useIpAddressForGeolocation] Optional Whether to geolocate events and profiles from the
+  ///  client IP address. Prefer this over setUseIpAddressForGeolocation(), which only applies to
+  ///  data sent after it is called. Defaults to true. On iOS and macOS, data left from an earlier
+  ///  launch may still be sent before this applies.
   ///
   static Future<Mixpanel> init(String token,
       {bool optOutTrackingDefault = false,
@@ -485,7 +489,8 @@ class Mixpanel {
       Map<String, dynamic>? config,
       FeatureFlagsConfig? featureFlags,
       String? serverURL,
-      AutocaptureOptions? autocaptureOptions}) async {
+      AutocaptureOptions? autocaptureOptions,
+      bool? useIpAddressForGeolocation}) async {
     // Defer the reverse-channel wiring until something actually reads
     // MixpanelEventBridge.events. Apps that never subscribe pay only the
     // stored function reference — no MethodCallHandler, no native subscribe.
@@ -503,6 +508,9 @@ class Mixpanel {
     }
     if (serverURL != null && _MixpanelHelper.isValidString(serverURL)) {
       allProperties['serverURL'] = serverURL;
+    }
+    if (useIpAddressForGeolocation != null) {
+      allProperties['useIpAddressForGeolocation'] = useIpAddressForGeolocation;
     }
     await _channel.invokeMethod<void>('initialize', allProperties);
     final instance = Mixpanel(token);
@@ -1344,8 +1352,9 @@ class FeatureFlags {
   /// from Mixpanel servers. The returned [Future] completes when the
   /// re-fetch is done.
   ///
-  /// On web, throws [PlatformException] while the Mixpanel JavaScript library
-  /// is still loading.
+  /// On web, throws [PlatformException] until the Mixpanel JavaScript library
+  /// has loaded, so for the whole session if its CDN file is blocked. Ignored if
+  /// `mixpanel.js` is blocked, or before `init`.
   Future<void> updateContext(Map<String, dynamic> context,
       {Map<String, dynamic>? options}) async {
     await _channel.invokeMethod<void>('updateFlagsContext', <String, dynamic>{
